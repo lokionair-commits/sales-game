@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Симулятор Продаж: Прокачанная Версия</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #1a1a2e; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
+        .game-container { background: #161625; padding: 30px; border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.5); width: 100%; max-width: 550px; text-align: center; border: 1px solid #30304a; }
+        .progress-bar { background: #252538; border-radius: 8px; height: 12px; margin-bottom: 20px; overflow: hidden; }
+        .progress { background: #00ff88; height: 100%; width: 0%; transition: width 0.3s; }
+        .client-box { background: #1f1f33; border-left: 5px solid #00f0ff; padding: 20px; margin-bottom: 25px; border-radius: 8px; font-style: italic; font-size: 1.1em; line-height: 1.5; text-align: left; }
+        .meme-zone { margin-bottom: 20px; min-height: 150px; display: flex; justify-content: center; align-items: center; }
+        .meme-zone img { max-width: 100%; max-height: 220px; border-radius: 12px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .emoji-fallback { font-size: 4em; }
+        button { display: block; width: 100%; background: #2a2a40; color: #fff; border: 1px solid #444466; padding: 14px; margin: 12px 0; border-radius: 10px; font-size: 1em; cursor: pointer; transition: all 0.2s ease; text-align: left; line-height: 1.4; }
+        button:hover { background: #00f0ff; color: #000; font-weight: bold; transform: translateY(-2px); border-color: #00f0ff; }
+        button:active { transform: translateY(0); }
+        .restart-btn { background: #00ff88; color: #000; text-align: center; font-weight: bold; border: none; }
+        .restart-btn:hover { background: #00cc6e; color: #fff; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div class="progress-bar"><div class="progress" id="progress"></div></div>
+    <div class="meme-zone" id="meme-container"></div>
+    <div class="client-box" id="question">Загрузка симулятора...</div>
+    <div id="options"></div>
+</div>
+
+<script>
+// ТУТ ВЫ МОЖЕТЕ БЕСКОНЕЧНО ДОБАВЛЯТЬ ВОПРОСЫ
+const quest = [
+    {
+        image: "meme1.jpg", // Имя вашей картинки в папке. Если её нет, покажется эмодзи ниже
+        emoji: "🤨",
+        text: "Клиент: 'У вас дорого, видел, что конкуренты предлагают дешевле.'",
+        answers: [
+            { text: "У нас не дорого, есть варианты дороже.", next: 99 },
+            { text: "Понимаю, вопрос цены важен, но что именно входит в услугу конкурентов ?", next: 1 },
+            { text: "У нас предусмотрены скидки, сейчас посчитаю вам.", next: 99 }
+        ]
+    },
+    {
+        image: "meme2.jpg",
+        emoji: "🙄",
+        text: "Клиент: 'Ладно, допустим. Но мне надо подумать.'",
+        answers: [
+            { text: "Хорошо, могу написать вам через неделю?", next: 99 },
+            { text: "Скажите, а что именно вы хотите обдумать?", next: 2 },
+            { text: "Конечно, но эта задача будет не решена всё это время, а цены могут измениться.", next: 99 }
+        ]
+    },
+    {
+        image: "meme3.jpg",
+        emoji: "🧐",
+        text: "Клиент: 'А если ваш сервис сломается в пятницу вечером, мне кто ответит?'",
+        answers: [
+            { text: "У нас поддержка всегда на связи", next: 99 },
+            { text: "Конечно,наша поддержка отвечает втечении 10 минут, без обеда и выходных.", next: 3 },
+            { text: "В пятницу вечером ответят, но ближе к ночи.", next: 99 }
+        ]
+    },
+    {
+        image: "meme4.jpg", // НОВЫЙ ВОПРОС
+        emoji: "😤",
+        text: "Клиент: 'Мне нужно согласовать это с женой.'",
+        answers: [
+            { text: "Понимаю, согласовать с женой важно. Могу я связаться с ней и всё рассказать ?", next: 4 },
+            { text: "Хорошо, жду ответа.", next: 99 },
+            { text: "А кто принимает окончательное решение ?", next: 99 }
+        ]
+    },
+    {
+        image: "meme5.jpg", // ЕЩЕ ОДИН НОВЫЙ ВОПРОС
+        emoji: "😈",
+        text: "Клиент: 'Жена согласна, но только со скидкой в 20%, иначе никак.'",
+        answers: [
+            { text: "Это слишком много, руководитель такую скидку не даст.", next: 99 },
+            { text: "Хмм, а почему именно ? У меня есть возможность дать личную скидку, но их осталось всего две.", next: 5 },
+            { text: "Конечно, сейчас уточню у руководителя и вернусь к вам.", next: 99 }
+        ]
+    },
+    {
+        image: "success.gif",
+        emoji: "🤑",
+        text: "Клиент: 'Я согласен, заворачивайте !'",
+        answers: [
+            { text: "Выписать счет и отправить гифку с танцующим Леонардо Ди Каприо 🎉", next: 100 }
+        ]
+    }
+];
+
+let currentStep = 0;
+
+function updateScreen() {
+    const memeContainer = document.getElementById('meme-container');
+    
+    if (currentStep === 99) {
+        memeContainer.innerHTML = '<div class="emoji-fallback">🤡</div>';
+        document.getElementById('question').innerText = "Фиаско ! Клиент ушел к конкурентам, а вы остались без премии. Попробуем еще раз?";
+        document.getElementById('options').innerHTML = '<button class="restart-btn" onclick="restart()">Начать заново</button>';
+        document.getElementById('progress').style.width = '0%';
+        return;
+    }
+    if (currentStep === 100) {
+        memeContainer.innerHTML = '<div class="emoji-fallback">😎</div>';
+        document.getElementById('question').innerText = "Успех! Сделка закрыта, вы великолепны!";
+        document.getElementById('options').innerHTML = '<button class="restart-btn" onclick="restart()">Сыграть еще раз</button>';
+        document.getElementById('progress').style.width = '100%';
+        return;
+    }
+
+    const step = quest[currentStep];
+    
+    // Пытаемся загрузить картинку. Если её нет в папке, сработает ошибка и покажется красивый смайлик
+    memeContainer.innerHTML = `<img src="${step.image}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"><div class="emoji-fallback" style="display:none;">${step.emoji}</div>`;
+    
+    document.getElementById('question').innerText = step.text;
+    
+    let progressPercent = (currentStep / (quest.length - 1)) * 100;
+    document.getElementById('progress').style.width = progressPercent + '%';
+
+    let html = "";
+    step.answers.forEach(ans => {
+        html += `<button onclick="makeChoice(${ans.next})">${ans.text}</button>`;
+    });
+    document.getElementById('options').innerHTML = html;
+}
+
+function makeChoice(nextStep) {
+    currentStep = nextStep;
+    updateScreen();
+}
+
+function restart() {
+    currentStep = 0;
+    updateScreen();
+}
+
+updateScreen();
+</script>
+
+</body>
+</html>
